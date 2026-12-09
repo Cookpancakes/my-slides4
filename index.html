@@ -1,0 +1,839 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI랑 같이 일하는 외교행정</title>
+<!--
+  사용법
+  · ←/→ 키 : 슬라이드 이동     · T : 강의 도구 열기/닫기     · ? : 단축키 보기
+  · E : 편집 모드 (글자를 클릭해서 바로 수정)   · Ctrl+S : 수정한 내용을 HTML 파일로 저장
+-->
+<style>
+:root{
+  --bg:#0a0f24; --bg2:#121b3d; --ink:#f3f6ff; --mute:#a9b7dc;
+  --acc:#d6ff3d; --coral:#ff5d7d; --cyan:#37e0ff; --vio:#a085ff; --amber:#ffc83d;
+  --glass:rgba(255,255,255,.07); --bd:rgba(255,255,255,.15);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);overflow:hidden}
+body{font-family:"Pretendard","Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+button{font-family:inherit;cursor:pointer}
+#viewport{position:fixed;inset:0 0 48px 0;display:flex;align-items:center;justify-content:center}
+#stage{width:1280px;height:720px;position:relative;flex:none;transform-origin:center center;overflow:hidden;background:var(--bg);border-radius:6px;box-shadow:0 30px 80px -20px #000}
+
+/* ---------- 배경 ---------- */
+.bg{position:absolute;inset:0;z-index:0;overflow:hidden;background:linear-gradient(160deg,#0a0f24,#101a3c 60%,#0a0f24)}
+.bg::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.09) 1px,transparent 1.6px);background-size:30px 30px}
+.blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.5;animation:drift 16s ease-in-out infinite alternate}
+.b1{width:420px;height:420px;background:var(--acc);left:-120px;top:-140px;opacity:.28}
+.b2{width:520px;height:520px;background:var(--vio);right:-160px;top:120px;animation-duration:21s}
+.b3{width:380px;height:380px;background:var(--coral);left:35%;bottom:-220px;opacity:.32;animation-duration:19s}
+@keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(70px,50px) scale(1.18)}}
+
+/* ---------- 슬라이드 공통 ---------- */
+.slide{position:absolute;inset:0;padding:48px 66px 56px;display:none;flex-direction:column;z-index:1}
+.slide.active{display:flex}
+.eyebrow{display:inline-block;align-self:flex-start;background:var(--acc);color:#0a0f24;font-weight:900;font-size:15px;letter-spacing:.04em;padding:5px 15px;border-radius:99px;transform:rotate(-2deg);margin-bottom:14px}
+h1{font-size:84px;line-height:1.08;font-weight:900;letter-spacing:-.04em}
+h2{font-size:44px;line-height:1.2;font-weight:900;letter-spacing:-.035em;margin-bottom:20px}
+h3{font-size:22px;font-weight:800;letter-spacing:-.02em;margin-bottom:6px}
+p,li{font-size:18px;line-height:1.55;color:var(--mute)}
+.hl{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--acc) 55%,transparent) 60%);color:#fff;padding:0 3px}
+.acc{color:var(--acc)}
+.note{margin-top:auto;font-size:15px;color:var(--mute);padding:8px 14px;border-radius:12px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.2);align-self:flex-start}
+.pn{position:absolute;right:40px;bottom:22px;font-size:13px;color:var(--mute);opacity:.7;font-weight:700}
+
+.card{--c:var(--acc);background:var(--glass);border:1px solid var(--bd);border-radius:22px;padding:20px 22px;position:relative;transition:transform .25s,box-shadow .25s,border-color .25s;backdrop-filter:blur(6px)}
+.card:hover{transform:translateY(-6px) rotate(0)!important;border-color:var(--c);box-shadow:0 18px 40px -16px var(--c)}
+.card .tag{display:inline-block;font-size:13px;font-weight:900;letter-spacing:.08em;color:#0a0f24;background:var(--c);padding:2px 10px;border-radius:99px;margin-bottom:10px}
+.k1{--c:var(--coral)}.k2{--c:var(--cyan)}.k3{--c:var(--amber)}.k4{--c:var(--vio)}.k0{--c:var(--acc)}
+.grid{display:grid;gap:16px}
+.chip{display:inline-block;font-size:15px;font-weight:700;color:var(--ink);background:rgba(255,255,255,.1);border:1px solid var(--bd);padding:6px 14px;border-radius:99px}
+ul{list-style:none}
+li{padding-left:22px;position:relative;margin:5px 0}
+li::before{content:"✦";position:absolute;left:0;color:var(--acc);font-size:15px}
+
+/* ---------- 등장 애니메이션 ---------- */
+.slide.active .pop{animation:pop .7s cubic-bezier(.2,1.5,.4,1) both;animation-delay:calc(var(--i,0)*90ms + 120ms)}
+@keyframes pop{from{opacity:0;transform:translateY(34px) scale(.88)}to{opacity:1}}
+.slide.active .slide-in{animation:slidein .7s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--i,0)*100ms + 100ms)}
+@keyframes slidein{from{opacity:0;transform:translateX(-50px)}to{opacity:1}}
+@keyframes float{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-16px) rotate(calc(var(--r,0deg) + 4deg))}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.18);opacity:.75}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
+@keyframes wig{0%,100%{transform:rotate(0)}25%{transform:rotate(-10deg)}75%{transform:rotate(10deg)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}
+@keyframes ring{from{transform:scale(.4);opacity:.8}to{transform:scale(1.6);opacity:0}}
+@keyframes grad{to{background-position:200% 0}}
+@keyframes stamp{0%{transform:scale(3) rotate(-18deg);opacity:0}60%{transform:scale(.92) rotate(-6deg);opacity:1}100%{transform:scale(1) rotate(-4deg);opacity:1}}
+@keyframes draw{to{stroke-dashoffset:0}}
+
+/* ---------- 1 표지 ---------- */
+.cover{justify-content:center;padding-left:78px}
+.cover h1 .grad{background:linear-gradient(90deg,var(--acc),var(--cyan),var(--vio),var(--acc));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:grad 5s linear infinite}
+.cover .sub{font-size:24px;color:var(--ink);margin:26px 0 0;max-width:620px;line-height:1.5}
+.cover .meta{margin-top:34px;font-size:15px;color:var(--mute)}
+.globe{position:absolute;right:30px;top:70px;width:560px;height:560px;z-index:0}
+.sticker{position:absolute;font-size:46px;animation:float 5s ease-in-out infinite;filter:drop-shadow(0 8px 14px rgba(0,0,0,.4));z-index:2}
+
+/* ---------- 2 ---------- */
+.two{display:grid;grid-template-columns:560px 1fr;gap:28px;flex:1;min-height:0}
+.two .col{display:flex;flex-direction:column;gap:14px}
+.two .card{padding:13px 20px}.two .card h3{font-size:20px;margin-bottom:3px}.two .card .tag{margin-bottom:6px}.two .card p{font-size:15.5px;line-height:1.45}.two .col{gap:10px}
+.search{position:relative;width:100%;height:100%;min-height:380px}
+.search svg{width:100%;height:100%}
+.tile{animation:tileb 3.2s ease-in-out infinite}
+@keyframes tileb{0%,100%{opacity:.35}50%{opacity:.85}}
+
+/* ---------- 3 ---------- */
+.five{grid-template-columns:repeat(5,1fr);align-items:start;margin-top:8px}
+.five .card{display:flex;flex-direction:column;padding:20px 16px}
+.five .card:nth-child(odd){transform:rotate(-1.5deg)}.five .card:nth-child(even){transform:rotate(1.5deg) translateY(10px)}
+.five .ico{width:64px;height:64px;margin-bottom:12px;color:var(--c);animation:bob 3.4s ease-in-out infinite}
+.five h3{font-size:27px;color:#fff}
+.five p{font-size:17.5px;line-height:1.55}
+.flowbar{display:flex;gap:10px;align-items:center;margin-top:20px}
+.flowbar .arr{color:var(--acc);font-weight:900;animation:pulse 1.4s infinite}
+
+/* ---------- 4 ---------- */
+.track{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:18px;margin-top:6px;padding-top:34px}
+.track::before{content:"";position:absolute;left:2%;right:2%;top:14px;border-top:3px dashed rgba(255,255,255,.3)}
+.runner{position:absolute;top:2px;left:2%;width:26px;height:26px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 6px rgba(214,255,61,.25),0 0 24px var(--acc);animation:run 7s ease-in-out infinite;z-index:3}
+@keyframes run{0%{left:2%}18%{left:17%}38%{left:41%}58%{left:65%}78%{left:90%}100%{left:2%}}
+.stp .num{position:absolute;top:-34px;left:18px;font-size:34px;font-weight:900;color:#0a0f24;background:var(--c);width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:24px;z-index:2}
+.stp{padding-top:26px}
+.stp p{font-size:16px}
+.stp.no{--c:var(--coral)}.stp.no .num,.stp.no h3{animation:shake 2.4s 1s infinite}
+.stp.no h3{color:var(--coral)}
+.cols2{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:22px}
+
+/* ---------- 5 ---------- */
+.mix{display:grid;grid-template-columns:520px 1fr;gap:28px;flex:1;min-height:0}
+.field{position:relative;border-radius:26px;border:1px dashed rgba(255,255,255,.28);background:rgba(255,255,255,.03);overflow:hidden;min-height:330px}
+.field .chip{position:absolute;white-space:nowrap}
+.field .lbl{position:absolute;left:16px;top:12px;font-size:13px;font-weight:900;color:var(--acc);letter-spacing:.08em}
+.d1{left:30px;top:60px;animation:d1 7s ease-in-out infinite alternate}
+.d2{left:250px;top:110px;animation:d2 8s ease-in-out infinite alternate}
+.d3{left:70px;top:190px;animation:d3 6s ease-in-out infinite alternate}
+.d4{left:290px;top:250px;animation:d1 9s ease-in-out infinite alternate-reverse}
+.d5{left:20px;top:270px;animation:d2 7.5s ease-in-out infinite alternate-reverse}
+.d6{left:260px;top:40px;animation:d3 8.5s ease-in-out infinite alternate}
+@keyframes d1{to{transform:translate(110px,50px) rotate(6deg)}}
+@keyframes d2{to{transform:translate(-120px,70px) rotate(-5deg)}}
+@keyframes d3{to{transform:translate(130px,-60px) rotate(4deg)}}
+.why{display:flex;flex-direction:column;gap:12px}
+.why .card{padding:16px 20px}
+.why p{font-size:16px}
+.stamp{position:absolute;right:56px;bottom:46px;border:4px solid var(--coral);color:var(--coral);border-radius:14px;padding:10px 18px;font-weight:900;font-size:17px;max-width:380px;line-height:1.4;background:rgba(10,15,36,.85);transform:rotate(-4deg);z-index:4}
+.slide.active .stamp{animation:stamp .8s 1.2s cubic-bezier(.2,1.2,.4,1) both}
+
+/* ---------- 6 ---------- */
+.agent{display:grid;grid-template-columns:270px 1fr;gap:20px;flex:1;min-height:0}
+.bot{width:260px;height:340px;align-self:center}
+.six{grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr}
+.six .card{padding:16px 18px}
+.six p{font-size:17.5px;line-height:1.5}
+
+/* ---------- 7 ---------- */
+.chatwrap{display:grid;grid-template-columns:1fr 360px;gap:24px;flex:1;min-height:0}
+.chat{display:flex;flex-direction:column;gap:12px;justify-content:flex-start}
+.bubble{max-width:92%;padding:15px 20px;border-radius:20px;font-size:18px;line-height:1.55}
+.bubble.u{align-self:flex-end;background:var(--acc);color:#0a0f24;font-weight:700;border-bottom-right-radius:4px}
+.bubble.a{align-self:flex-start;background:rgba(255,255,255,.1);border:1px solid var(--bd);color:var(--ink);border-bottom-left-radius:4px}
+.typing{align-self:flex-start;display:flex;gap:6px;padding:14px 18px;background:rgba(255,255,255,.1);border-radius:20px;overflow:hidden}
+.typing i{width:9px;height:9px;border-radius:50%;background:var(--mute);animation:dot 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+.slide.active .m1{animation:pop .5s .3s both}
+.slide.active .typing{animation:typ 1.5s 1s both}
+@keyframes typ{0%{opacity:0;max-height:0;padding:0}8%{opacity:1;max-height:46px;padding:14px 18px}90%{opacity:1;max-height:46px;padding:14px 18px}100%{opacity:0;max-height:0;padding:0;margin:-6px 0}}
+.slide.active .m2{animation:pop .6s 2.5s both}
+.slide.active .tg{animation:pop .5s calc(3.2s + var(--i)*160ms) both}
+.tags{display:flex;gap:8px;flex-wrap:wrap}
+.vs{display:flex;flex-direction:column;gap:14px}
+.vs .card p{font-size:17px;color:var(--ink)}
+.vs .bad p b{color:var(--coral);text-decoration:line-through;text-decoration-thickness:2px}
+.vs .good p b{color:var(--acc)}
+
+/* ---------- 8 ---------- */
+.risk{grid-template-columns:1fr 1fr;flex:1;max-height:390px}
+.risk .card{display:grid;grid-template-columns:64px 1fr;gap:14px;align-items:start}
+.risk .ico{width:60px;height:60px;color:var(--c)}
+.risk p{font-size:16.5px}
+.risk .do{display:block;margin-top:6px;color:var(--ink)}
+.risk .do b{color:var(--c)}
+.ic-pulse{animation:pulse 1.6s infinite}.ic-wig{animation:wig 1.8s infinite;transform-origin:50% 90%}
+.ic-tilt{animation:wig 3s infinite;transform-origin:50% 40%}.ic-ring circle.r{transform-origin:50% 50%;animation:ring 2s infinite}
+
+/* ---------- 9 ---------- */
+.hand{display:grid;grid-template-columns:1fr 150px 1fr;gap:10px;align-items:center}
+.hand .card{padding:24px 28px}.hand li{font-size:21px;margin:9px 0}.hand{margin-top:14px}
+.belt{position:relative;height:70px;overflow:hidden}
+.belt::before{content:"";position:absolute;left:0;right:0;top:34px;border-top:3px dashed rgba(255,255,255,.35)}
+.pk{position:absolute;top:14px;font-size:30px;animation:belt 3s linear infinite}
+.pk:nth-child(2){animation-delay:1s}.pk:nth-child(3){animation-delay:2s}
+@keyframes belt{from{left:-20%}to{left:100%}}
+.skills{display:flex;gap:12px;margin-top:34px;flex-wrap:wrap}
+.skills .chip{font-size:18px;padding:9px 18px;animation:bob 2.6s ease-in-out infinite}
+.skills .chip:nth-child(2){animation-delay:.3s}.skills .chip:nth-child(3){animation-delay:.6s}.skills .chip:nth-child(4){animation-delay:.9s}.skills .chip:nth-child(5){animation-delay:1.2s}
+.skills .chip:nth-child(1){background:var(--coral);color:#0a0f24}.skills .chip:nth-child(2){background:var(--cyan);color:#0a0f24}.skills .chip:nth-child(3){background:var(--amber);color:#0a0f24}.skills .chip:nth-child(4){background:var(--vio);color:#0a0f24}.skills .chip:nth-child(5){background:var(--acc);color:#0a0f24}
+
+/* ---------- 10 ---------- */
+.rail{position:relative;margin-top:14px;padding-top:10px}
+.rail .line{position:absolute;left:6%;right:6%;top:42px;height:6px;border-radius:3px;background:rgba(255,255,255,.18)}
+.rail .fill{position:absolute;left:6%;top:42px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc),var(--cyan));width:0}
+.slide.active .rail .fill{animation:fillbar 9s ease-in-out infinite}
+@keyframes fillbar{0%{width:0}85%,100%{width:88%}}
+.stations{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.st{text-align:center}
+.st .node{width:64px;height:64px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-weight:900;font-size:24px;border:4px solid rgba(255,255,255,.3);background:var(--bg2);color:var(--mute);position:relative;z-index:2}
+.slide.active .st:nth-child(1) .node{animation:lit .1s 0s both}
+.slide.active .st:nth-child(2) .node{animation:lit .4s 2.6s both}
+.slide.active .st:nth-child(3) .node{animation:lit .4s 5s both}
+.slide.active .st:nth-child(4) .node{animation:lit .4s 7.4s both}
+@keyframes lit{to{background:var(--acc);color:#0a0f24;border-color:#fff;transform:scale(1.15);box-shadow:0 0 30px var(--acc)}}
+.rocket{position:absolute;top:-8px;left:5%;width:56px;height:56px;z-index:3;animation:fly 9s ease-in-out infinite}
+@keyframes fly{0%{left:3%}85%,100%{left:87%}}
+.st p{font-size:17.5px;color:var(--ink)}
+.cols2b{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:20px}
+.badge{display:inline-block;margin-left:12px;font-size:16px;font-weight:900;vertical-align:middle;color:var(--coral);border:3px solid var(--coral);border-radius:10px;padding:2px 12px;transform:rotate(-3deg)}
+
+/* ---------- 11 ---------- */
+.finale{flex-direction:row;align-items:center;gap:30px}
+.finale .l{flex:1}
+.finale h2{font-size:50px}
+.finale .src{margin-top:26px;font-size:14px;line-height:1.7;color:var(--mute);word-break:break-all}
+.chk{width:300px;height:300px;flex:none}
+.chk .cc{stroke-dasharray:600;stroke-dashoffset:600}
+.slide.active .chk .cc{animation:draw 1.2s .3s forwards}
+.chk .ck{stroke-dasharray:140;stroke-dashoffset:140}
+.slide.active .chk .ck{animation:draw .7s 1.2s forwards}
+.chk .rg{transform-origin:150px 150px;animation:ring 2.4s infinite}
+.chk .rg2{animation-delay:1.2s}
+
+/* ---------- 전환 와이프 ---------- */
+#wipe{position:fixed;inset:0;z-index:60;pointer-events:none;transform:translateX(-101%);background:linear-gradient(100deg,var(--acc) 0 55%,var(--cyan) 55% 80%,var(--coral) 80%)}
+#wipe.go{animation:wipe .62s cubic-bezier(.7,0,.3,1)}
+@keyframes wipe{0%{transform:translateX(-101%)}42%{transform:translateX(0)}58%{transform:translateX(0)}100%{transform:translateX(101%)}}
+
+/* ---------- HUD ---------- */
+.hud{position:fixed;left:0;right:0;bottom:0;height:48px;z-index:90;display:flex;align-items:center;gap:12px;padding:0 18px;background:rgba(7,10,26,.92);border-top:1px solid rgba(255,255,255,.1)}
+.hud button{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:var(--ink);height:32px;min-width:36px;padding:0 12px;border-radius:10px;font-size:14px;font-weight:700}
+.hud button:hover,.hud button.on{border-color:var(--acc)}
+#editBtn.on{background:var(--coral);color:#0a0f24}
+.dots{display:flex;gap:7px;flex:1;justify-content:center}
+.dots button{min-width:0;width:12px;height:12px;padding:0;border-radius:50%;background:rgba(255,255,255,.22);border:0}
+.dots button.on{background:var(--acc);width:30px;border-radius:7px}
+.cnt{font-size:13px;color:var(--mute);font-weight:800;min-width:54px;text-align:center}
+#toolBtn{background:var(--acc)!important;color:#0a0f24!important;border-color:var(--acc)!important;font-weight:900}
+.hint{animation:pulse 1.6s 3}
+
+/* ---------- 강의 도구 패널 ---------- */
+#tools{position:fixed;right:16px;top:14px;width:318px;z-index:100;background:#0e1631;border:1.5px solid #2a3556;border-radius:22px;padding:18px 18px 16px;box-shadow:0 24px 60px -10px #000;transform:translateX(120%);transition:transform .35s cubic-bezier(.2,1,.3,1);max-height:calc(100vh - 70px);overflow:auto}
+#tools.show{transform:none}
+#tools h3{color:var(--acc);font-size:22px;margin-bottom:12px}
+#tools h4{color:var(--mute);font-size:13px;letter-spacing:.1em;margin:14px 0 8px;font-weight:800}
+.tb{display:flex;flex-wrap:wrap;gap:8px}
+.tb button{background:#131d38;border:1.5px solid #2a3556;color:var(--ink);font-size:15.5px;font-weight:600;padding:9px 13px;border-radius:14px;transition:.15s}
+.tb button:hover{border-color:var(--acc);transform:translateY(-2px)}
+.tb button.on{border-color:var(--acc);background:#1f3060;box-shadow:0 0 0 2px rgba(214,255,61,.25)}
+.themes{display:flex;gap:10px}
+.themes button{width:30px;height:30px;border-radius:50%;border:3px solid transparent}
+.themes button.on{border-color:#fff}
+
+/* ---------- 오버레이 ---------- */
+.ov{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:70;background:rgba(5,8,20,.78);backdrop-filter:blur(5px)}
+.ov.show{display:flex}
+.panel{background:#0e1631;border:1.5px solid #2a3556;border-radius:26px;padding:28px 32px;width:min(760px,92vw);box-shadow:0 30px 80px -10px #000;position:relative}
+.panel h3{font-size:26px;color:var(--acc);margin-bottom:6px}
+.panel .x{position:absolute;right:16px;top:14px;background:none;border:0;color:var(--mute);font-size:26px}
+.panel .acts{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+.btn{background:#131d38;border:1.5px solid #2a3556;color:var(--ink);padding:9px 16px;border-radius:12px;font-weight:700;font-size:15px}
+.btn:hover{border-color:var(--acc)}
+.btn.pri{background:var(--acc);color:#0a0f24;border-color:var(--acc)}
+/* 투표 */
+.q{font-size:26px;font-weight:900;color:#fff;margin:6px 0 16px}
+.opt{position:relative;display:flex;align-items:center;gap:14px;padding:14px 18px;margin-bottom:10px;border-radius:16px;border:1.5px solid #2a3556;background:#131d38;overflow:hidden;cursor:pointer;user-select:none}
+.opt .bar{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 55%,transparent),color-mix(in srgb,var(--cyan) 40%,transparent));width:0;transition:width .4s cubic-bezier(.2,1,.3,1)}
+.opt span{position:relative;z-index:1}
+.opt .k{font-weight:900;color:var(--acc);width:24px}
+.opt .t{flex:1;font-size:19px;font-weight:700}
+.opt .n{font-size:24px;font-weight:900}
+.opt.bump{animation:pulse .3s}
+/* 시계 위젯 */
+#clock{position:fixed;left:16px;top:14px;z-index:55;background:#0e1631;border:1.5px solid #2a3556;border-radius:20px;padding:14px 18px;width:250px;display:none;box-shadow:0 18px 40px -10px #000}
+#clock.show{display:block}
+#clock .now{font-size:15px;color:var(--mute);font-weight:700}
+#clock .big{font-size:50px;font-weight:900;letter-spacing:-.02em;margin:2px 0 8px;font-variant-numeric:tabular-nums}
+#clock .row{display:flex;gap:6px}
+#clock .btn{padding:6px 10px;font-size:14px}
+#clock.alarm{border-color:var(--coral);animation:shake .5s 4}
+#clock.alarm .big{color:var(--coral)}
+/* 펜 */
+#ink{position:absolute;inset:0;z-index:50;pointer-events:none;width:1280px;height:720px}
+body[data-mode="pen"] #ink,body[data-mode="hl"] #ink{pointer-events:auto;cursor:crosshair}
+#pal{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);z-index:80;display:none;gap:10px;align-items:center;background:#0e1631;border:1.5px solid #2a3556;border-radius:99px;padding:8px 16px}
+body[data-mode="pen"] #pal,body[data-mode="hl"] #pal{display:flex}
+#pal i{width:24px;height:24px;border-radius:50%;border:3px solid transparent;cursor:pointer;display:block}
+#pal i.on{border-color:#fff}
+#pal b{font-size:13px;color:var(--mute)}
+/* 레이저 */
+#laser{position:fixed;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:#ff2d4d;box-shadow:0 0 0 6px rgba(255,45,77,.3),0 0 26px 8px rgba(255,45,77,.8);z-index:85;pointer-events:none;display:none}
+body[data-mode="laser"] #laser{display:block}
+body[data-mode="laser"],body[data-mode="laser"] *{cursor:none!important}
+body[data-mode="zoom"] #stage{cursor:zoom-in}
+/* 가리기 / 쉿 */
+#blackout{position:fixed;inset:0;background:#000;z-index:95;display:none}
+#blackout.show{display:block}
+#shh{background:rgba(5,8,20,.9);flex-direction:column;text-align:center;cursor:pointer}
+#shh .em{font-size:190px;animation:bob 1.4s ease-in-out infinite;position:relative}
+#shh .w{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border:4px solid var(--acc);border-radius:50%;animation:ring 2s infinite}
+#shh .w2{animation-delay:1s}
+#shh h2{font-size:54px;color:#fff;margin-top:6px}
+#shh p{font-size:20px}
+.keys{display:grid;grid-template-columns:auto 1fr auto 1fr;gap:10px 14px;margin-top:14px;font-size:16px;color:var(--ink)}
+.keys kbd{background:#1f3060;border:1px solid #3a4a7c;border-radius:8px;padding:2px 10px;font-weight:800;font-size:14px;color:var(--acc);justify-self:start}
+#qrbox{background:#fff;padding:14px;border-radius:16px;width:max-content;margin:14px auto 12px}
+#qrurl{width:100%;background:#131d38;border:1.5px solid #2a3556;color:var(--ink);padding:10px 14px;border-radius:12px;font-size:15px}
+
+/* ---------- 편집 모드 ---------- */
+#editbar{position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:100;display:none;gap:10px;align-items:center;background:var(--coral);color:#0a0f24;padding:8px 10px 8px 18px;border-radius:99px;font-weight:800;font-size:15px;box-shadow:0 10px 30px -6px #000}
+body.editing #editbar{display:flex}
+#editbar button{background:#0a0f24;color:#fff;border:0;border-radius:99px;padding:6px 14px;font-weight:800;font-size:14px}
+body.editing [data-e]{outline:1.5px dashed rgba(255,255,255,.4);outline-offset:3px;cursor:text}
+body.editing [data-e]:hover{outline-color:var(--acc)}
+body.editing [data-e]:focus{outline:2px solid var(--acc);background:rgba(214,255,61,.08)}
+body.editing .slide *{animation-play-state:paused!important}
+body.editing .slide .pop,body.editing .slide .slide-in,body.editing .slide .m1,body.editing .slide .m2,body.editing .slide .tg,body.editing .slide .stamp{animation:none!important;opacity:1}
+body.editing .typing{display:none}
+
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+@media print{html,body{overflow:visible}#viewport{position:static;display:block}#stage{transform:none!important}.slide{display:flex!important;position:relative;width:1280px;height:720px;page-break-after:always}.hud,#tools,#wipe,.ov,#clock,#pal,#editbar{display:none!important}@page{size:1280px 720px;margin:0}}
+</style>
+</head>
+<body data-mode="">
+
+<div id="viewport"><div id="stage">
+<div class="bg"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div></div>
+
+<!-- ① 표지 -->
+<section class="slide cover active">
+  <svg class="globe" viewBox="-280 -280 560 560" aria-hidden="true">
+    <defs>
+      <radialGradient id="gg" cx="35%" cy="30%"><stop offset="0" stop-color="#5fb7ff"></stop><stop offset=".55" stop-color="#4a52e0"></stop><stop offset="1" stop-color="#1a1f6b"></stop></radialGradient>
+      <clipPath id="gc"><circle r="150"></circle></clipPath>
+    </defs>
+    <circle r="150" fill="url(#gg)"></circle>
+    <g clip-path="url(#gc)" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2">
+      <ellipse rx="150" ry="150"><animate attributeName="rx" values="150;0;150" dur="8s" repeatCount="indefinite"></animate></ellipse>
+      <ellipse rx="150" ry="150"><animate attributeName="rx" values="0;150;0;150;0" dur="8s" repeatCount="indefinite"></animate></ellipse>
+      <ellipse rx="100" ry="150"><animate attributeName="rx" values="100;150;0;150;100" dur="8s" repeatCount="indefinite"></animate></ellipse>
+      <ellipse cx="0" cy="-80" rx="127" ry="14"></ellipse><ellipse cx="0" cy="0" rx="150" ry="18"></ellipse><ellipse cx="0" cy="80" rx="127" ry="14"></ellipse>
+      <circle cx="-30" cy="-20" r="7" fill="#d6ff3d" stroke="none"><animate attributeName="r" values="5;11;5" dur="2s" repeatCount="indefinite"></animate></circle>
+      <circle cx="60" cy="40" r="6" fill="#ff5d7d" stroke="none"><animate attributeName="r" values="4;10;4" dur="2.4s" repeatCount="indefinite"></animate></circle>
+    </g>
+    <circle r="150" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="3"></circle>
+    <g transform="rotate(-22)" fill="none">
+      <ellipse rx="235" ry="70" stroke="rgba(214,255,61,.55)" stroke-width="2.5" stroke-dasharray="8 10"></ellipse>
+      <g><animateMotion dur="9s" repeatCount="indefinite" path="M-235,0 a235,70 0 1,0 470,0 a235,70 0 1,0 -470,0"></animateMotion>
+        <rect x="-18" y="-11" width="36" height="22" rx="7" fill="#d6ff3d"></rect><text x="0" y="6" text-anchor="middle" font-size="15" font-weight="900" fill="#0a0f24" font-family="sans-serif">AI</text></g>
+    </g>
+    <g transform="rotate(28)" fill="none">
+      <ellipse rx="200" ry="55" stroke="rgba(55,224,255,.5)" stroke-width="2" stroke-dasharray="3 9"></ellipse>
+      <g><animateMotion dur="6.5s" repeatCount="indefinite" path="M200,0 a200,55 0 1,0 -400,0 a200,55 0 1,0 400,0"></animateMotion>
+        <circle r="13" fill="#ff5d7d"></circle><text x="0" y="5" text-anchor="middle" font-size="13" font-weight="900" fill="#fff" font-family="sans-serif">✉</text></g>
+    </g>
+  </svg>
+  <div class="sticker" style="right:470px;top:90px;--r:-8deg;animation-delay:.2s">🛂</div>
+  <div class="sticker" style="right:60px;top:110px;--r:10deg;animation-delay:1s">✈️</div>
+  <div class="sticker" style="right:90px;bottom:90px;--r:-6deg;animation-delay:1.8s">🤖</div>
+  <div class="sticker" style="right:480px;bottom:110px;--r:6deg;animation-delay:2.6s">💬</div>
+  <div class="eyebrow pop" style="--i:0" data-e="0">AI활용 행정세미나 · 기말 포트폴리오</div>
+  <h1 class="pop" style="--i:1" data-e="1">AI랑 같이<br>일하면, <span class="grad">외교행정</span>은?</h1>
+  <p class="sub pop" style="--i:2" data-e="2">주한독일대사관 영사 민원 안내를 사례로 본<br>AI 활용 가능성 · 위험 · 담당자의 미래</p>
+  <p class="meta pop" style="--i:3" data-e="3">가천대학교 행정학과 · 공공 자료 기반 정책 제안<br>※ 이 자료의 AI 활용 방안은 제안이며, 실제 운영 중인 시스템이 아닙니다.</p>
+</section>
+
+<!-- ② 문제 설정 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="4">01 · 문제 설정</div>
+  <h2 class="pop" style="--i:1" data-e="5">정보는 공식 홈페이지에 다 있다.<br>근데 <span class="hl">내게 맞는 정보</span>는 어디?</h2>
+  <div class="two">
+    <div class="col">
+      <div class="card k0 pop" style="--i:2"><span class="tag" data-e="6">관심 현안</span><h3 data-e="7">외교행정 + AI</h3><p data-e="8">외교행정에서 AI가 어떤 일을 돕고, 어떤 일은 맡기면 안 되는지 알고 싶었다.</p></div>
+      <div class="card k2 pop" style="--i:3"><span class="tag" data-e="9">사례 선정</span><h3 data-e="10">주한독일대사관 영사 민원</h3><p data-e="11">공식 자료가 공개되어 있고 한국어·독일어가 오가는 다국어 행정서비스다.</p></div>
+      <div class="card k1 pop" style="--i:4"><span class="tag" data-e="12">핵심 질문</span><h3 data-e="13">AI는 어디까지 도울 수 있을까?</h3><p data-e="14">정보 안내는 보조하되, 비자 발급 같은 판단은 사람에게 남겨야 할까?</p></div>
+    </div>
+    <div class="search" aria-hidden="true">
+      <svg viewBox="0 0 520 400">
+        <g id="tiles"><g class="tile" style="animation-delay:0s"><rect x="10" y="10" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="22" y="24" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="22" y="42" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="22" y="56" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:0.2s"><rect x="140" y="10" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="152" y="24" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="152" y="42" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="152" y="56" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:0.4s"><rect x="270" y="10" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="282" y="24" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="282" y="42" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="282" y="56" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:0.6000000000000001s"><rect x="400" y="10" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="412" y="24" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="412" y="42" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="412" y="56" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:0.8s"><rect x="10" y="100" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="22" y="114" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="22" y="132" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="22" y="146" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:1s"><rect x="140" y="100" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="152" y="114" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="152" y="132" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="152" y="146" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:1.2000000000000002s"><rect x="270" y="100" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="282" y="114" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="282" y="132" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="282" y="146" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:1.4000000000000001s"><rect x="400" y="100" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="412" y="114" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="412" y="132" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="412" y="146" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:1.6s"><rect x="10" y="190" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="22" y="204" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="22" y="222" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="22" y="236" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:1.8s"><rect x="140" y="190" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="152" y="204" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="152" y="222" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="152" y="236" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:2s"><rect x="270" y="190" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="282" y="204" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="282" y="222" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="282" y="236" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:2.2s"><rect x="400" y="190" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="412" y="204" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="412" y="222" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="412" y="236" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:2.4000000000000004s"><rect x="10" y="280" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="22" y="294" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="22" y="312" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="22" y="326" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:2.6s"><rect x="140" y="280" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="152" y="294" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="152" y="312" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="152" y="326" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g><g class="tile" style="animation-delay:2.8000000000000003s"><rect x="400" y="280" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"></rect><rect x="412" y="294" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"></rect><rect x="412" y="312" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect><rect x="412" y="326" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"></rect></g></g>
+        <g>
+          <rect x="298" y="268" width="104" height="82" rx="12" fill="rgba(214,255,61,.2)" stroke="#d6ff3d" stroke-width="3"><animate attributeName="stroke-width" values="3;7;3" dur="1.4s" repeatCount="indefinite"></animate></rect>
+          <text x="350" y="316" text-anchor="middle" font-size="17" font-weight="900" fill="#d6ff3d" font-family="sans-serif">내 목적</text>
+        </g>
+        <g>
+          <animateTransform attributeName="transform" type="translate" dur="9s" repeatCount="indefinite" values="40,30;330,20;180,150;420,170;90,260;310,270;40,30" keyTimes="0;.16;.34;.5;.68;.85;1" calcMode="spline" keySplines=".4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1;.4 0 .2 1"></animateTransform>
+          <circle r="38" fill="rgba(55,224,255,.12)" stroke="#37e0ff" stroke-width="7"></circle><line x1="27" y1="27" x2="62" y2="62" stroke="#37e0ff" stroke-width="10" stroke-linecap="round"></line>
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="note" data-e="15">자료 원칙: 공식 홈페이지와 직접 정리한 옵시디언 노트만 근거로 사용했다.</div>
+  <div class="pn">2 / 11</div>
+</section>
+
+<!-- ③ 부서 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="16">02 · 분석 ① 대상 이해</div>
+  <h2 class="pop" style="--i:1" data-e="17">대사관은 <span class="hl">5개 부서</span>가 한독 관계를 움직인다</h2>
+  <div class="grid five">
+    <div class="card k1 pop" style="--i:2">
+      <svg class="ico" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M6 18 24 7l18 11H6Z"></path><path d="M10 22v14M19 22v14M29 22v14M38 22v14M6 40h36"></path></svg>
+      <h3 data-e="18">정치부</h3><p data-e="19">한국·한반도·동북아 정세 분석, 양국 정치인 방문 준비, 독일 정치 소개</p></div>
+    <div class="card k0 pop" style="--i:3">
+      <svg class="ico" style="animation-delay:.3s" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><rect x="9" y="5" width="30" height="38" rx="5"></rect><circle cx="24" cy="21" r="7"></circle><path d="M17 21h14M24 14c-3 4-3 10 0 14M24 14c3 4 3 10 0 14M16 36h16"></path></svg>
+      <h3 data-e="20">영사부</h3><p data-e="21">한국 거주·체류 독일 국민 지원, 독일 입국 비자 발급</p></div>
+    <div class="card k3 pop" style="--i:4">
+      <svg class="ico" style="animation-delay:.6s" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="24" cy="24" r="17"></circle><path d="M29 17c-1-2-3-3-5-3-3 0-5 2-5 4s2 3.500 5 4 5 2 5 4.500-2 4.500-5 4.500c-2 0-4.500-1-5.500-3M24 10v28"></path></svg>
+      <h3 data-e="22">경제부</h3><p data-e="23">한독 경제관계 지원, 기업과 정부 부처 간 관계 지원, 경제정책 정보 제공</p></div>
+    <div class="card k4 pop" style="--i:5">
+      <svg class="ico" style="animation-delay:.9s" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M6 10c6-2 12-2 18 2v28c-6-4-12-4-18-2ZM42 10c-6-2-12-2-18 2v28c6-4 12-4 18-2Z"></path></svg>
+      <h3 data-e="24">문화·교육부</h3><p data-e="25">문화·교육·체육 동향 파악, 양국 교류 촉진 및 기관 지원</p></div>
+    <div class="card k2 pop" style="--i:6">
+      <svg class="ico" style="animation-delay:1.2s" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M18 6h12M20 6v14L8 39c-1 3 1 5 4 5h24c3 0 5-2 4-5L28 20V6"></path><path d="M14 31h20"></path></svg>
+      <h3 data-e="26">과학·기술부</h3><p data-e="27">학술·기술·연구 분야의 한독 교류 촉진</p></div>
+  </div>
+  <div class="flowbar pop" style="--i:7"><span class="chip" data-e="28">정보 수집·분석</span><span class="arr">▶</span><span class="chip" data-e="29">이해관계자와 소통</span><span class="arr">▶</span><span class="chip" data-e="30">서비스 제공</span><span class="note" style="margin:0 0 0 14px" data-e="31">부서가 달라도 공통 구조 · 출처: 주한독일대사관 부서 소개</span></div>
+  <div class="pn">3 / 11</div>
+</section>
+
+<!-- ④ 영사 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="32">02 · 분석 ② 영사 민원서비스</div>
+  <h2 class="pop" style="--i:1" data-e="33">영사 업무는 <span class="hl">온라인 예약 + 문의 양식</span>으로 굴러간다</h2>
+  <div class="track">
+    <div class="runner"></div>
+    <div class="card stp k2 pop" style="--i:2"><div class="num">1</div><h3 data-e="34">정보 확인</h3><p data-e="35">비자 안내, FAQ, 워킹홀리데이, 증명서 공증 등 페이지별 확인</p></div>
+    <div class="card stp k0 pop" style="--i:3"><div class="num">2</div><h3 data-e="36">온라인 예약</h3><p data-e="37">영사과 업무는 온라인 예약시스템으로 진행</p></div>
+    <div class="card stp k4 pop" style="--i:4"><div class="num">3</div><h3 data-e="38">문의 양식</h3><p data-e="39">각 페이지에 연결된 문의 양식으로 접수</p></div>
+    <div class="card stp no pop" style="--i:5"><div class="num">✕</div><h3 data-e="40">전화 상담은 불가</h3><p data-e="41">불가하다고 공식 안내에 명시</p></div>
+  </div>
+  <div class="cols2">
+    <div class="card k3 pop" style="--i:6"><span class="tag" data-e="42">제공되는 안내</span><div style="display:flex;gap:8px;flex-wrap:wrap"><span class="chip" data-e="43">영사과 방문 예약</span><span class="chip" data-e="44">워킹홀리데이 비자</span><span class="chip" data-e="45">비자 안내</span><span class="chip" data-e="46">증명서 공증</span><span class="chip" data-e="47">결혼 관련 안내</span><span class="chip" data-e="48">여행객·귀국자 유의사항</span></div></div>
+    <div class="card k1 pop" style="--i:7"><span class="tag" data-e="49">행정적 의미</span><p data-e="50">정보를 이용자가 직접 찾아 판단하는 구조 → 탐색을 돕는 보조 도구의 가능성을 검토할 수 있다.</p></div>
+  </div>
+  <div class="note" data-e="51">출처: 주한독일대사관, 비자 및 영사 업무 (seoul.diplo.de/kr-ko/service)</div>
+  <div class="pn">4 / 11</div>
+</section>
+
+<!-- ⑤ 문제 구조 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="52">02 · 분석 ③ 문제의 구조</div>
+  <h2 class="pop" style="--i:1" data-e="53">문제는 정보 <span style="text-decoration:line-through;text-decoration-color:var(--coral);text-decoration-thickness:4px">부족</span>이 아니라<br>찾고 구분하는 <span class="hl">부담</span></h2>
+  <div class="mix">
+    <div class="field pop" style="--i:2">
+      <div class="lbl" data-e="54">여러 페이지에 흩어진 정보</div>
+      <span class="chip d1" data-e="55">비자 안내</span><span class="chip d2" data-e="56">FAQ</span><span class="chip d3" data-e="57">워킹홀리데이</span><span class="chip d4" data-e="58">증명서 공증</span><span class="chip d5" data-e="59">결혼 관련</span><span class="chip d6" data-e="60">여행객 유의사항</span>
+    </div>
+    <div class="why">
+      <div class="card k2 pop" style="--i:3"><h3 data-e="61">🎯 목적별 구분</h3><p data-e="62">체류 목적과 기간에 따라 확인할 안내가 달라진다.</p></div>
+      <div class="card k3 pop" style="--i:4"><h3 data-e="63">🧩 분산된 정보</h3><p data-e="64">관련 내용을 놓치거나 오래된 정보를 참고할 위험이 있다.</p></div>
+      <div class="card k4 pop" style="--i:5"><h3 data-e="65">🌐 언어 장벽</h3><p data-e="66">법률·행정 용어를 이해하는 데 어려움이 생길 수 있다.</p></div>
+    </div>
+  </div>
+  <div class="stamp" data-e="67">한계 명시 · 홈페이지 구조 기반 분석이며 실제 민원 불편의 빈도를 잰 통계가 아님</div>
+  <div class="pn">5 / 11</div>
+</section>
+
+<!-- ⑥ 에이전트 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="68">03 · 에이전트 활용 ① 설계</div>
+  <h2 class="pop" style="--i:1" data-e="69">내 노트로 만든 <span class="hl">AI 외교행정 전문 에이전트</span></h2>
+  <div class="agent">
+    <svg class="bot pop" style="--i:2" viewBox="0 0 260 340" aria-hidden="true">
+      <g style="animation:bob 3s ease-in-out infinite">
+        <line x1="130" y1="30" x2="130" y2="62" stroke="#d6ff3d" stroke-width="5" stroke-linecap="round"></line>
+        <circle cx="130" cy="24" r="11" fill="#ff5d7d"><animate attributeName="r" values="9;14;9" dur="1.4s" repeatCount="indefinite"></animate></circle>
+        <rect x="45" y="62" width="170" height="120" rx="36" fill="#1b2a5e" stroke="#d6ff3d" stroke-width="5"></rect>
+        <rect x="68" y="88" width="124" height="66" rx="24" fill="#0a0f24"></rect>
+        <g style="transform-origin:105px 120px;animation:blink 4s infinite"><circle cx="104" cy="120" r="13" fill="#37e0ff"></circle></g>
+        <g style="transform-origin:156px 120px;animation:blink 4s infinite"><circle cx="156" cy="120" r="13" fill="#37e0ff"></circle></g>
+        <path d="M112 142q18 12 36 0" stroke="#d6ff3d" stroke-width="5" fill="none" stroke-linecap="round"></path>
+        <rect x="70" y="196" width="120" height="96" rx="26" fill="#1b2a5e" stroke="#a085ff" stroke-width="5"></rect>
+        <rect x="96" y="216" width="68" height="46" rx="10" fill="#0a0f24"></rect>
+        <text x="130" y="248" text-anchor="middle" font-size="22" font-weight="900" fill="#d6ff3d" font-family="sans-serif">NOTE</text>
+        <g style="transform-origin:62px 214px;animation:wig 2.2s infinite"><rect x="28" y="206" width="44" height="16" rx="8" fill="#a085ff"></rect></g>
+        <rect x="188" y="206" width="44" height="16" rx="8" fill="#a085ff"></rect>
+        <rect x="88" y="296" width="30" height="22" rx="8" fill="#a085ff"></rect><rect x="142" y="296" width="30" height="22" rx="8" fill="#a085ff"></rect>
+      </g>
+      <ellipse cx="130" cy="332" rx="60" ry="7" fill="rgba(0,0,0,.4)"><animate attributeName="rx" values="60;44;60" dur="3s" repeatCount="indefinite"></animate></ellipse>
+    </svg>
+    <div class="grid six">
+      <div class="card k0 pop" style="--i:3"><span class="tag" data-e="70">역할</span><p data-e="71">대사관 업무와 AI 활용 방안을 연구하는 보조 에이전트</p></div>
+      <div class="card k2 pop" style="--i:4"><span class="tag" data-e="72">대상</span><p data-e="73">외교행정에 관심 있는 대학생·연구자</p></div>
+      <div class="card k3 pop" style="--i:5"><span class="tag" data-e="74">할 일</span><p data-e="75">이 에이전트는 업무 분석 · AI 활용 제안 · 위험 분석 · 미래 전망 · 정책 제안 등의 일을 합니다.</p></div>
+      <div class="card k1 pop" style="--i:6"><span class="tag" data-e="76">하지 말 것</span><p data-e="77">이 에이전트는 가상 정책을 사실처럼 말하기, 비자 결과 단정, 출처 없는 수치를 제공하지 않습니다.</p></div>
+      <div class="card k4 pop" style="--i:7"><span class="tag" data-e="78">답변 형식</span><p data-e="79">핵심 → 근거 → 분석 → AI 활용 → 위험·대응 → 출처</p></div>
+      <div class="card k0 pop" style="--i:8"><span class="tag" data-e="80">원칙</span><p data-e="81">① 내 노트 ② 공식 자료 순으로 근거.<br><br>AI는 보조, 최종 책임은 사람.</p></div>
+    </div>
+  </div>
+  <div class="pn">6 / 11</div>
+</section>
+
+<!-- ⑦ 대화 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="82">03 · 에이전트 활용 ② 대화와 검증</div>
+  <h2 class="pop" style="--i:1" data-e="83">단정하지 않고 <span class="hl">공식 출처로 안내</span>한다</h2>
+  <div class="chatwrap">
+    <div class="chat">
+      <div class="bubble u m1" data-e="84">독일에서 1년 정도 어학연수를 하려는데 비자가 필요한가요?</div>
+      <div class="typing"><i></i><i></i><i></i></div>
+      <div class="bubble a m2" data-e="85">체류 목적과 기간에 따라 안내 페이지가 달라질 수 있어요. 공식 비자 안내의 ‘어학·유학 목적’ 항목에서 요건을 확인해 보세요. 요건·서류·수수료는 바뀔 수 있으니 신청 직전에 다시 확인해 주세요. 개별 판단은 문의 양식으로, 여권번호 같은 개인정보는 입력하지 마세요.</div>
+      <div class="tags"><span class="chip tg" style="--i:0" data-e="86">🔗 출처 링크</span><span class="chip tg" style="--i:1" data-e="87">📅 확인 날짜</span><span class="chip tg" style="--i:2" data-e="88">🙋 담당자 연결</span></div>
+    </div>
+    <div class="vs">
+      <div class="card bad k1 pop" style="--i:4"><span class="tag" data-e="89">피할 표현</span><p data-e="90"><b>“비자를 받을 수 있습니다”</b></p></div>
+      <div class="card good k0 pop" style="--i:5"><span class="tag" data-e="91">권장 표현</span><p data-e="92"><b>“공식 안내에서 해당 목적의 요건을 확인하세요”</b></p></div>
+      <div class="card k2 pop" style="--i:6"><span class="tag" data-e="93">검증</span><p data-e="94">AI 답변을 노트·공식 페이지와 대조하고, 단정 표현은 안내 표현으로 고쳤다.</p></div>
+    </div>
+  </div>
+  <div class="note" data-e="95">예시는 시범 설계이며 실제 대사관 서비스가 아닙니다.</div>
+  <div class="pn">7 / 11</div>
+</section>
+
+<!-- ⑧ 위험 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="96">04 · 위험과 대응</div>
+  <h2 class="pop" style="--i:1" data-e="97">편리함보다 먼저 점검할 <span class="hl">4가지 위험</span></h2>
+  <div class="grid risk">
+    <div class="card k1 pop" style="--i:2">
+      <svg class="ico ic-pulse" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"><path d="M24 6 4 41h40Z"></path><path d="M24 19v10"></path><circle cx="24" cy="35" r=".5"></circle></svg>
+      <div><h3 data-e="98">사실과 다른 답변</h3><p data-e="99">그럴듯하지만 틀린 비자 요건이 실제 피해로 이어질 수 있다.</p><span class="do"><b>대응</b> 공식 자료에만 근거, 출처·확인 날짜 표시, 불확실하면 담당자 연결</span></div></div>
+    <div class="card k2 pop" style="--i:3">
+      <svg class="ico ic-wig" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"><rect x="9" y="21" width="30" height="21" rx="5"></rect><path d="M15 21v-6a9 9 0 0 1 18 0v6"></path><circle cx="24" cy="31" r="2.500"></circle></svg>
+      <div><h3 data-e="100">개인정보 침해</h3><p data-e="101">여권 정보·연락처·주소 등이 민원에 섞일 수 있다.</p><span class="do"><b>대응</b> 필요한 정보만 수집, 공개형 AI에 개인정보·비공개 문서 입력 금지</span></div></div>
+    <div class="card k3 pop" style="--i:4">
+      <svg class="ico ic-tilt" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"><path d="M24 6v34M14 40h20M8 14h32"></path><path d="M8 14 3 28h10ZM40 14l-5 14h10Z"></path></svg>
+      <div><h3 data-e="102">책임 소재 불명확</h3><p data-e="103">잘못 안내했을 때 책임 주체가 흐리면 권리 구제가 어렵다.</p><span class="do"><b>대응</b> AI는 안내·분류 보조, 공식 판단은 담당자, 이의제기 경로 제공</span></div></div>
+    <div class="card k4 pop" style="--i:5">
+      <svg class="ico ic-ring" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linejoin="round" stroke-linecap="round"><circle class="r" cx="24" cy="24" r="20" stroke-width="2.500"></circle><circle cx="24" cy="16" r="5"></circle><path d="M13 36c1-7 6-10 11-10s10 3 11 10"></path></svg>
+      <div><h3 data-e="104">편향과 접근성</h3><p data-e="105">특정 언어·디지털 환경에 익숙한 사람만 유리해질 수 있다.</p><span class="do"><b>대응</b> 다양한 이용자로 테스트, AI 없는 기존 문의 경로 유지, 쉬운 언어</span></div></div>
+  </div>
+  <div class="note" data-e="106">번역 오류도 위험: 비자·법률 용어는 전문 번역 또는 담당자 검수 후 확정한다.</div>
+  <div class="pn">8 / 11</div>
+</section>
+
+<!-- ⑨ 미래 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="107">05 · AI의 미래</div>
+  <h2 class="pop" style="--i:1" data-e="108">‘정리하는 사람’에서<br><span class="hl">‘검증하고 책임지는 사람’</span>으로</h2>
+  <div class="hand">
+    <div class="card k2 pop" style="--i:2"><span class="tag" data-e="109">🤖 AI가 보조</span><ul><li data-e="110">공개자료 검색·요약</li><li data-e="111">번역·안내문 초안</li><li data-e="112">문의 분류, 반복 질문 안내</li></ul></div>
+    <div class="belt" aria-hidden="true"><span class="pk">📄</span><span class="pk">📄</span><span class="pk">📄</span></div>
+    <div class="card k0 pop" style="--i:3"><span class="tag" data-e="113">🧑‍💼 사람이 책임</span><ul><li data-e="114">맥락 파악, 예외 상황 검토</li><li data-e="115">최종 판단과 설명 책임</li><li data-e="116">개인정보·공정성 판단</li></ul></div>
+  </div>
+  <div class="skills pop" style="--i:5"><span class="chip" data-e="117">🔎 정보 검증</span><span class="chip" data-e="118">🌏 언어·문화 이해</span><span class="chip" data-e="119">💻 디지털 활용</span><span class="chip" data-e="120">⚖️ 윤리적 판단</span><span class="chip" data-e="121">🗣 소통 능력</span></div>
+  <div class="note" data-e="122">반복 업무 시간이 줄 가능성은 있지만, 실제 효과는 시스템 품질과 업무 환경에 따라 달라지므로 검증이 필요하다.</div>
+  <div class="pn">9 / 11</div>
+</section>
+
+<!-- ⑩ 정책 -->
+<section class="slide">
+  <div class="eyebrow pop" data-e="123">06 · 정책 제안</div>
+  <h2 class="pop" style="--i:1" data-e="124">공식자료 기반 <span class="hl">AI 민원정보 안내 보조</span><span class="badge">제안 · 실제 운영 중 아님</span></h2>
+  <div class="rail pop" style="--i:2">
+    <div class="line"></div><div class="fill"></div>
+    <svg class="rocket" viewBox="0 0 56 56" aria-hidden="true"><g transform="rotate(45 28 28)"><path d="M28 4c8 7 11 17 9 29H19C17 21 20 11 28 4Z" fill="#fff"></path><circle cx="28" cy="20" r="5" fill="#37e0ff"></circle><path d="M19 33l-7 9 9-3ZM37 33l7 9-9-3Z" fill="#ff5d7d"></path><path d="M24 36h8l-4 14Z" fill="#ffc83d"><animate attributeName="d" values="M24 36h8l-4 14Z;M24 36h8l-4 9Z;M24 36h8l-4 14Z" dur=".4s" repeatCount="indefinite"></animate></path></g></svg>
+    <div class="stations">
+      <div class="st"><div class="node">1</div><p data-e="125">공개 안내자료의 범위와 최신성 점검</p></div>
+      <div class="st"><div class="node">2</div><p data-e="126">자주 묻는 일반 정보 중심의 제한적 시범 서비스</p></div>
+      <div class="st"><div class="node">3</div><p data-e="127">담당자 검수와 이용자 피드백 수집</p></div>
+      <div class="st"><div class="node">4</div><p data-e="128">오류·보안·접근성 평가 후 개선 여부 결정</p></div>
+    </div>
+  </div>
+  <div class="cols2b">
+    <div class="card k2 pop" style="--i:4"><span class="tag" data-e="129">주요 기능</span><p data-e="130">공식 페이지 근거 답변 · 출처 링크 · 한국어/독일어 · 최종 업데이트 날짜 · 공식 문의 연결</p></div>
+    <div class="card k1 pop" style="--i:5"><span class="tag" data-e="131">안전장치</span><p data-e="132">비자 판단 대행 금지 · 개인정보 최소화 · 기존 예약·문의 절차 유지(대체 아님)</p></div>
+  </div>
+  <div class="note" data-e="133">평가 지표: 답변 정확도, 출처 연결률, 오류 발생률, 이용자 만족도, 담당자 업무 부담</div>
+  <div class="pn">10 / 11</div>
+</section>
+
+<!-- ⑪ 마무리 -->
+<section class="slide finale">
+  <div class="l">
+    <div class="eyebrow pop" data-e="134">07 · 나의 관점</div>
+    <h2 class="pop" style="--i:1" data-e="135">AI를 <span class="hl">얼마나 쓰느냐</span>보다<br><span class="hl">얼마나 검증하느냐</span>가 핵심</h2>
+    <p class="pop" style="--i:2" data-e="136">AI는 담당자를 대체하는 수단이 아니라 정보 접근과 반복 업무를 돕는 도구다. 공공기관의 신뢰는 정확성·개인정보 보호·책임성·사람의 최종 검토가 함께 보장될 때 유지된다.</p>
+    <div class="src pop" style="--i:3" data-e="137"><b class="acc">출처</b><br>주한독일대사관, 비자 및 영사 업무 — seoul.diplo.de/kr-ko/service<br>주한독일대사관, 부서 소개 — seoul.diplo.de/kr-ko/botschaft/1991420-1991420<br>주한독일대사관, 비자 안내 — seoul.diplo.de/kr-ko/service/visa-einreise<br>독일 외무부, 재외공관의 업무 — auswaertiges-amt.de/en/about-us/auslandsvertretungen/229722-229722</div>
+  </div>
+  <svg class="chk" viewBox="0 0 300 300" aria-hidden="true">
+    <circle class="rg" cx="150" cy="150" r="100" fill="none" stroke="#d6ff3d" stroke-width="3"></circle>
+    <circle class="rg rg2" cx="150" cy="150" r="100" fill="none" stroke="#37e0ff" stroke-width="3"></circle>
+    <circle class="cc" cx="150" cy="150" r="100" fill="rgba(214,255,61,.1)" stroke="#d6ff3d" stroke-width="12" stroke-linecap="round" transform="rotate(-90 150 150)"></circle>
+    <path class="ck" d="M100 152l35 35 68-76" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"></path>
+  </svg>
+  <div class="pn">11 / 11</div>
+</section>
+
+<canvas id="ink" width="1280" height="720"></canvas>
+</div></div>
+
+<div id="wipe" class=""></div>
+
+<!-- 수업 시계 -->
+<div id="clock" aria-label="수업 시계">
+  <div class="now">현재 <span id="clkNow">16:06:28</span></div>
+  <div class="big" id="clkBig">10:00</div>
+  <div class="row"><button class="btn" data-ck="-5">−5</button><button class="btn" data-ck="-1">−1</button><button class="btn" data-ck="1">+1</button><button class="btn" data-ck="5">+5</button></div>
+  <div class="row" style="margin-top:6px"><button class="btn pri" data-ck="go" id="ckGo">▶ 시작</button><button class="btn" data-ck="reset">↺</button><button class="btn" data-ck="close">닫기</button></div>
+</div>
+
+<!-- 펜 팔레트 -->
+<div id="pal"><b id="palName">펜</b><i data-c="#ff5d7d" style="background:#ff5d7d" class=""></i><i data-c="#d6ff3d" style="background:#d6ff3d"></i><i data-c="#37e0ff" style="background:#37e0ff"></i><i data-c="#ffffff" style="background:#fff"></i><i data-c="#ffc83d" style="background:#ffc83d"></i><button class="btn" id="palClear">전체 지우기</button></div>
+
+<div id="laser"></div>
+
+<!-- 손들기 투표 -->
+<div class="ov" id="ovPoll"><div class="panel">
+  <button class="x" data-close="" aria-label="닫기">×</button>
+  <h3>🙋 손들기 투표</h3>
+  <div class="q" id="pollQ">AI가 가장 먼저 도와야 할 영사 업무는?</div>
+  <div id="pollOpts"><div class="opt" data-i="0"><div class="bar" style="width:0%"></div><span class="k">1</span><span class="t">정보 안내</span><span class="n">0</span></div><div class="opt" data-i="1"><div class="bar" style="width:0%"></div><span class="k">2</span><span class="t">번역 초안</span><span class="n">0</span></div><div class="opt" data-i="2"><div class="bar" style="width:0%"></div><span class="k">3</span><span class="t">문의 분류</span><span class="n">0</span></div><div class="opt" data-i="3"><div class="bar" style="width:0%"></div><span class="k">4</span><span class="t">비자 발급 판단</span><span class="n">0</span></div></div>
+  <div class="acts"><button class="btn" id="pollEdit">✎ 문항 수정</button><button class="btn" id="pollReset">↺ 초기화</button><span style="margin-left:auto;align-self:center;color:var(--mute);font-size:14px">클릭·숫자키 1~4 = +1 · Shift+클릭 = −1</span></div>
+</div></div>
+
+<!-- QR -->
+<div class="ov" id="ovQr"><div class="panel" style="width:min(460px,92vw);text-align:center">
+  <button class="x" data-close="" aria-label="닫기">×</button>
+  <h3>▦ QR로 열기</h3>
+  <div id="qrbox"></div>
+  <input id="qrurl" aria-label="QR 주소" spellcheck="false">
+  <p style="margin-top:8px;font-size:14px">배포 주소(Vercel 링크)를 위 칸에 붙여넣으면 QR이 바뀝니다.</p>
+</div></div>
+
+<!-- 쉿 -->
+<div class="ov" id="shh"><div class="em"><span class="w"></span><span class="w w2"></span>🤫</div><h2>쉿~ 잠깐 집중!</h2><p>아무 곳이나 누르면 돌아갑니다</p></div>
+
+<!-- 단축키 -->
+<div class="ov" id="ovHelp"><div class="panel">
+  <button class="x" data-close="" aria-label="닫기">×</button>
+  <h3>⌨ 단축키</h3>
+  <div class="keys">
+    <kbd>← →</kbd><span>슬라이드 이동</span><kbd>T</kbd><span>강의 도구 열기/닫기</span>
+    <kbd>C</kbd><span>수업 시계</span><kbd>D</kbd><span>펜</span>
+    <kbd>H</kbd><span>형광펜</span><kbd>L</kbd><span>레이저</span>
+    <kbd>V</kbd><span>손들기 투표</span><kbd>Q</kbd><span>QR</span>
+    <kbd>B</kbd><span>화면 가리기</span><kbd>Z</kbd><span>확대 (마우스 따라 이동)</span>
+    <kbd>S</kbd><span>쉿~ 집중</span><kbd>F</kbd><span>전체 화면</span>
+    <kbd>E</kbd><span>편집 모드</span><kbd>Ctrl+S</kbd><span>수정본 HTML 저장</span>
+    <kbd>Esc</kbd><span>모두 끄기</span><kbd>?</kbd><span>이 창</span>
+  </div>
+</div></div>
+
+<div id="blackout"></div>
+
+<div id="editbar">✏️ 편집 중 · 글자를 클릭해서 고치세요 <button id="ebSave">💾 HTML 저장</button><button id="ebReset">↺ 원래대로</button><button id="ebDone">완료</button></div>
+
+<!-- 강의 도구 -->
+<aside id="tools" aria-label="강의 도구" class="">
+  <h3>🛠 강의 도구</h3>
+  <div class="tb">
+    <button data-t="clock">⏱ 수업 시계 (C)</button><button data-t="pen">✏️ 펜 (D)</button>
+    <button data-t="hl">🖍️ 형광펜 (H)</button><button data-t="laser">🔴 레이저 (L)</button>
+    <button data-t="poll">🙋 손들기 투표 (V)</button><button data-t="qr">▦ QR (Q)</button>
+    <button data-t="black">⬛ 화면 가리기 (B)</button><button data-t="zoom">🔍 확대 (Z)</button>
+    <button data-t="shh">🤫 쉿~~~ (S)</button><button data-t="help">❔ 단축키 (?)</button>
+  </div>
+  <h4>슬라이드 편집</h4>
+  <div class="tb">
+    <button data-t="edit" class="">📝 편집 모드 (E)</button><button data-t="save">💾 저장 (Ctrl+S)</button><button data-t="full">⛶ 전체 화면 (F)</button>
+  </div>
+  <h4>테마색</h4>
+  <div class="themes"><button data-th="#d6ff3d" style="background:#d6ff3d" aria-label="라임" class=""></button><button data-th="#ff5d7d" style="background:#ff5d7d" aria-label="코랄"></button><button data-th="#37e0ff" style="background:#37e0ff" aria-label="시안"></button><button data-th="#a085ff" style="background:#a085ff" aria-label="보라"></button><button data-th="#ffc83d" style="background:#ffc83d" aria-label="앰버"></button></div>
+</aside>
+
+<div class="hud" role="navigation" aria-label="슬라이드 이동">
+  <button id="prev" aria-label="이전">◀</button>
+  <div class="dots" id="dots"></div>
+  <span class="cnt" id="cnt">1 / 11</span>
+  <button id="next" aria-label="다음">▶</button>
+  <button id="editBtn" class="">✏️ 편집</button>
+  <button id="toolBtn" class="hint">🛠 강의 도구 (T)</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" async="" onerror="void 0"></script>
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)},$$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
+  var slides=$$('.slide'),N=slides.length,cur=0,fit=1;
+  var stage=$('#stage'),KEY='deck-'+location.pathname;
+  var store={get:function(k,d){try{var v=localStorage.getItem(KEY+k);return v?JSON.parse(v):d}catch(e){return d}},set:function(k,v){try{localStorage.setItem(KEY+k,JSON.stringify(v))}catch(e){}},del:function(k){try{localStorage.removeItem(KEY+k)}catch(e){}}};
+
+  /* 장식 타일 (슬라이드 2) */
+  (function(){var g=$('#tiles'),h='',pos=[[10,10],[140,10],[270,10],[400,10],[10,100],[140,100],[270,100],[400,100],[10,190],[140,190],[270,190],[400,190],[10,280],[140,280],[400,280],[270,300]];
+    pos.forEach(function(p,i){if(p[0]===270&&p[1]===300)return;h+='<g class="tile" style="animation-delay:'+(i*.2)+'s"><rect x="'+p[0]+'" y="'+p[1]+'" width="104" height="82" rx="12" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.25)"/><rect x="'+(p[0]+12)+'" y="'+(p[1]+14)+'" width="50" height="8" rx="4" fill="rgba(255,255,255,.5)"/><rect x="'+(p[0]+12)+'" y="'+(p[1]+32)+'" width="78" height="6" rx="3" fill="rgba(255,255,255,.3)"/><rect x="'+(p[0]+12)+'" y="'+(p[1]+46)+'" width="64" height="6" rx="3" fill="rgba(255,255,255,.3)"/></g>'});
+    g.innerHTML=h})();
+
+  /* 크기 맞춤 */
+  function applyT(){stage.style.transform='scale('+(zoom.on?fit*2:fit)+')'}
+  function resize(){fit=Math.min(innerWidth/1280,(innerHeight-48)/720);applyT()}
+  addEventListener('resize',resize);
+
+  /* 슬라이드 이동 */
+  var dots=$('#dots');dots.innerHTML='';
+  slides.forEach(function(_,i){var b=document.createElement('button');b.setAttribute('aria-label',(i+1)+'번 슬라이드');b.onclick=function(){go(i)};dots.appendChild(b)});
+  var inks={};
+  function saveInk(){if(inkDirty){inks[cur]=ink.toDataURL();inkDirty=false}}
+  function restoreInk(){ictx.clearRect(0,0,1280,720);var d=inks[cur];if(d){var im=new Image();im.onload=function(){ictx.drawImage(im,0,0)};im.src=d}}
+  function apply(k){cur=k;slides.forEach(function(s,j){s.classList.toggle('active',j===k)});$$('#dots button').forEach(function(b,j){b.classList.toggle('on',j===k)});$('#cnt').textContent=(k+1)+' / '+N;restoreInk();try{history.replaceState(null,'','#'+(k+1))}catch(e){}}
+  function go(k){k=Math.max(0,Math.min(N-1,k));if(k===cur)return;saveInk();var w=$('#wipe');w.classList.remove('go');void w.offsetWidth;w.classList.add('go');setTimeout(function(){apply(k)},260)}
+  $('#prev').onclick=function(){go(cur-1)};$('#next').onclick=function(){go(cur+1)};
+
+  /* 펜 / 형광펜 */
+  var ink=$('#ink'),ictx=ink.getContext('2d'),inkDirty=false,color='#ff5d7d',drawing=false,pts=[],base=null;
+  function pt(e){var r=stage.getBoundingClientRect();return[(e.clientX-r.left)*1280/r.width,(e.clientY-r.top)*720/r.height]}
+  function stroke(){ictx.putImageData(base,0,0);ictx.save();ictx.lineCap='round';ictx.lineJoin='round';
+    if(mode==='hl'){ictx.globalAlpha=.38;ictx.lineWidth=28}else{ictx.globalAlpha=1;ictx.lineWidth=5}
+    ictx.strokeStyle=color;ictx.beginPath();ictx.moveTo(pts[0][0],pts[0][1]);for(var i=1;i<pts.length;i++)ictx.lineTo(pts[i][0],pts[i][1]);if(pts.length===1)ictx.lineTo(pts[0][0]+.1,pts[0][1]);ictx.stroke();ictx.restore()}
+  ink.addEventListener('pointerdown',function(e){if(mode!=='pen'&&mode!=='hl')return;drawing=true;ink.setPointerCapture(e.pointerId);base=ictx.getImageData(0,0,1280,720);pts=[pt(e)];stroke();inkDirty=true});
+  ink.addEventListener('pointermove',function(e){if(!drawing)return;pts.push(pt(e));stroke()});
+  ['pointerup','pointercancel'].forEach(function(n){ink.addEventListener(n,function(){drawing=false})});
+  $$('#pal i').forEach(function(i){i.onclick=function(){color=i.dataset.c;$$('#pal i').forEach(function(x){x.classList.toggle('on',x===i)})}});
+  $('#pal i').classList.add('on');
+  $('#palClear').onclick=function(){ictx.clearRect(0,0,1280,720);delete inks[cur];inkDirty=false};
+
+  /* 모드: 펜·형광펜·레이저·확대 (하나만) */
+  var mode='';var zoom={on:false,box:null};
+  function setMode(m){
+    if(mode===m)m='';
+    if(zoom.on&&m!=='zoom'){zoom.on=false;stage.style.transformOrigin='50% 50%';applyT()}
+    mode=m;document.body.dataset.mode=m;
+    if(m==='zoom'){zoom.on=true;stage.style.transformOrigin='50% 50%';applyT();zoom.box=null}
+    $('#palName').textContent=m==='hl'?'형광펜':'펜';
+    if(m==='hl'&&color==='#ff5d7d'){var y=$('#pal i[data-c="#ffc83d"]');if(y)y.click()}
+    syncBtns()}
+  document.addEventListener('pointermove',function(e){
+    if(mode==='laser'){var l=$('#laser');l.style.left=e.clientX+'px';l.style.top=e.clientY+'px'}
+    if(zoom.on){
+      if(!zoom.box){stage.style.transform='scale('+fit+')';stage.style.transformOrigin='50% 50%';zoom.box=stage.getBoundingClientRect();applyT()}
+      var b=zoom.box,x=Math.max(0,Math.min(100,(e.clientX-b.left)/b.width*100)),y=Math.max(0,Math.min(100,(e.clientY-b.top)/b.height*100));
+      stage.style.transformOrigin=x+'% '+y+'%'}
+  });
+
+  /* 오버레이 */
+  function tog(id,force){var el=$(id);var on=force===undefined?!el.classList.contains('show'):force;el.classList.toggle('show',on);syncBtns();return on}
+  $$('.ov').forEach(function(o){o.addEventListener('click',function(e){if(e.target===o)tog('#'+o.id,false)})});
+  $$('[data-close]').forEach(function(b){b.onclick=function(){tog('#'+b.closest('.ov').id,false)}});
+  $('#shh').addEventListener('click',function(){tog('#shh',false)});
+  $('#blackout').addEventListener('click',function(){tog('#blackout',false)});
+
+  /* 수업 시계 */
+  var ck={rem:600,run:false,end:0,set:600};
+  function fmt(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),x=s%60;return(m<10?'0':'')+m+':'+(x<10?'0':'')+x}
+  function beep(){try{var a=new(window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(function(t){var o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.2,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,a.currentTime+t+.28);o.start(a.currentTime+t);o.stop(a.currentTime+t+.3)})}catch(e){}}
+  function ckDraw(){$('#clkBig').textContent=fmt(ck.rem);$('#ckGo').textContent=ck.run?'⏸ 일시정지':'▶ 시작';var d=new Date();$('#clkNow').textContent=[d.getHours(),d.getMinutes(),d.getSeconds()].map(function(v){return(v<10?'0':'')+v}).join(':')}
+  setInterval(function(){if(ck.run){ck.rem=Math.max(0,(ck.end-Date.now())/1000);if(ck.rem<=0){ck.run=false;ck.rem=0;$('#clock').classList.add('alarm');beep()}}ckDraw()},250);
+  $$('[data-ck]').forEach(function(b){b.onclick=function(){var a=b.dataset.ck;$('#clock').classList.remove('alarm');
+    if(a==='go'){if(ck.run){ck.run=false}else{if(ck.rem<=0)ck.rem=ck.set;ck.end=Date.now()+ck.rem*1000;ck.run=true}}
+    else if(a==='reset'){ck.run=false;ck.rem=ck.set}
+    else if(a==='close'){tog('#clock',false)}
+    else{ck.set=Math.max(60,ck.set+parseInt(a,10)*60);if(!ck.run)ck.rem=ck.set;else{ck.end+=parseInt(a,10)*60000}}
+    ckDraw()}});
+
+  /* 손들기 투표 */
+  var poll=store.get('poll',{q:'AI가 가장 먼저 도와야 할 영사 업무는?',o:[{t:'정보 안내',n:0},{t:'번역 초안',n:0},{t:'문의 분류',n:0},{t:'비자 발급 판단',n:0}]});
+  function pollDraw(bump){$('#pollQ').textContent=poll.q;var max=1;poll.o.forEach(function(o){max=Math.max(max,o.n)});var h='';poll.o.forEach(function(o,i){h+='<div class="opt'+(bump===i?' bump':'')+'" data-i="'+i+'"><div class="bar" style="width:'+(o.n/max*100)+'%"></div><span class="k">'+(i+1)+'</span><span class="t"></span><span class="n">'+o.n+'</span></div>'});
+    $('#pollOpts').innerHTML=h;$$('#pollOpts .t').forEach(function(t,i){t.textContent=poll.o[i].t});store.set('poll',poll)}
+  function vote(i,d){if(!poll.o[i])return;poll.o[i].n=Math.max(0,poll.o[i].n+d);pollDraw(i)}
+  $('#pollOpts').addEventListener('click',function(e){var o=e.target.closest('.opt');if(o)vote(+o.dataset.i,e.shiftKey?-1:1)});
+  $('#pollReset').onclick=function(){poll.o.forEach(function(o){o.n=0});pollDraw()};
+  $('#pollEdit').onclick=function(){try{var q=prompt('질문',poll.q);if(q===null)return;poll.q=q||poll.q;poll.o.forEach(function(o,i){var t=prompt('보기 '+(i+1),o.t);if(t!==null&&t)o.t=t});pollDraw()}catch(e){}};
+  pollDraw();
+
+  /* QR */
+  function qrDraw(){var box=$('#qrbox');box.innerHTML='';var u=$('#qrurl').value;if(window.QRCode){try{new QRCode(box,{text:u,width:240,height:240,colorDark:'#0a0f24',colorLight:'#ffffff'})}catch(e){}}else{box.innerHTML='<div style="width:240px;color:#0a0f24;font-weight:700;padding:30px 0">인터넷에 연결되면 QR이 만들어집니다</div>'}}
+  $('#qrurl').addEventListener('input',qrDraw);
+
+  /* 편집 */
+  var SEL='h1,h2,h3,p,li,td,th,.tag,.note,.eyebrow,.chip,.bubble,.stamp,.lbl,.sub,.meta,.src';
+  var els=$$('.slide '+SEL.split(',').join(',.slide ')).filter(function(e){return !e.closest('svg')&&!e.querySelector(SEL)});
+  els.forEach(function(e,i){e.setAttribute('data-e',i)});
+  var edits=store.get('edits',{});
+  Object.keys(edits).forEach(function(k){var e=$('[data-e="'+k+'"]');if(e)e.innerHTML=edits[k]});
+  function setEdit(on){document.body.classList.toggle('editing',on);els.forEach(function(e){if(on)e.setAttribute('contenteditable','true');else e.removeAttribute('contenteditable')});if(on){setMode('');}syncBtns()}
+  stage.addEventListener('input',function(e){var t=e.target.closest&&e.target.closest('[data-e]');if(!t)return;edits[t.getAttribute('data-e')]=t.innerHTML;store.set('edits',edits)});
+  stage.addEventListener('paste',function(e){var t=e.target.closest&&e.target.closest('[data-e]');if(!t)return;e.preventDefault();var s=(e.clipboardData||window.clipboardData).getData('text/plain');document.execCommand('insertText',false,s)});
+  stage.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.closest&&e.target.closest('[data-e]')){e.preventDefault();document.execCommand('insertLineBreak')}});
+  $('#ebDone').onclick=function(){setEdit(false)};
+  $('#ebReset').onclick=function(){if(confirm('수정한 내용을 모두 되돌리고 새로고침할까요?')){store.del('edits');location.reload()}};
+  $('#ebSave').onclick=exportHTML;
+
+  function exportHTML(){
+    var wasEdit=document.body.classList.contains('editing');if(wasEdit)setEdit(false);
+    var root=document.documentElement.cloneNode(true);
+    root.querySelectorAll('[contenteditable]').forEach(function(e){e.removeAttribute('contenteditable')});
+    root.querySelectorAll('.show,.on,.go,.alarm,.bump').forEach(function(e){e.classList.remove('show','on','go','alarm','bump')});
+    root.querySelectorAll('.slide').forEach(function(s,i){s.classList.toggle('active',i===0)});
+    var st=root.querySelector('#stage');st.removeAttribute('style');
+    var b=root.querySelector('body');b.removeAttribute('class');b.setAttribute('data-mode','');
+    root.querySelector('#dots').innerHTML='';root.querySelector('#qrbox').innerHTML='';
+    root.querySelector('#toolBtn').classList.add('hint');
+    var html='<!doctype html>\n'+root.outerHTML;
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='AI외교행정_웹슬라이드_수정본.html';document.body.appendChild(a);a.click();a.remove();
+    if(wasEdit)setEdit(true)}
+
+  /* 테마 */
+  function theme(c){document.documentElement.style.setProperty('--acc',c);$$('.themes button').forEach(function(b){b.classList.toggle('on',b.dataset.th===c)});store.set('theme',c)}
+  $$('.themes button').forEach(function(b){b.onclick=function(){theme(b.dataset.th)}});
+  var th=store.get('theme',null);if(th)theme(th);else $('.themes button').classList.add('on');
+
+  /* 도구 버튼 */
+  function isOn(t){switch(t){case'clock':return $('#clock').classList.contains('show');case'poll':return $('#ovPoll').classList.contains('show');case'qr':return $('#ovQr').classList.contains('show');case'shh':return $('#shh').classList.contains('show');case'help':return $('#ovHelp').classList.contains('show');case'black':return $('#blackout').classList.contains('show');case'edit':return document.body.classList.contains('editing');case'pen':case'hl':case'laser':case'zoom':return mode===t}return false}
+  function syncBtns(){$('#editBtn').classList.toggle('on',document.body.classList.contains('editing'));$$('#tools [data-t]').forEach(function(b){b.classList.toggle('on',isOn(b.dataset.t))});$('#toolBtn').classList.toggle('on',$('#tools').classList.contains('show'))}
+  function act(t){switch(t){
+    case'clock':tog('#clock');ckDraw();break;
+    case'pen':case'hl':case'laser':case'zoom':setMode(t);break;
+    case'poll':tog('#ovPoll');break;
+    case'qr':if(tog('#ovQr')){$('#qrurl').value=location.href.split('#')[0];qrDraw()}break;
+    case'black':tog('#blackout');break;
+    case'shh':tog('#shh');break;
+    case'help':tog('#ovHelp');break;
+    case'edit':setEdit(!document.body.classList.contains('editing'));break;
+    case'save':exportHTML();break;
+    case'full':if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen();break}
+    syncBtns()}
+  $$('#tools [data-t]').forEach(function(b){b.onclick=function(){act(b.dataset.t)}});
+  $('#editBtn').onclick=function(){act('edit')};
+  $('#toolBtn').onclick=function(){$('#tools').classList.toggle('show');$('#toolBtn').classList.remove('hint');syncBtns()};
+  function closeAll(){$$('.ov').forEach(function(o){o.classList.remove('show')});$('#blackout').classList.remove('show');$('#tools').classList.remove('show');setMode('');if(document.body.classList.contains('editing'))setEdit(false);syncBtns()}
+
+  /* 키보드 */
+  addEventListener('keydown',function(e){
+    var t=e.target;if(t&&(t.isContentEditable||/^(INPUT|TEXTAREA)$/.test(t.tagName))){if(e.key==='Escape')t.blur();return}
+    var k=e.key;
+    if((e.ctrlKey||e.metaKey)&&k.toLowerCase()==='s'){e.preventDefault();exportHTML();return}
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if($('#blackout').classList.contains('show')||$('#shh').classList.contains('show')){e.preventDefault();tog('#blackout',false);tog('#shh',false);return}
+    if($('#ovPoll').classList.contains('show')&&/^[1-4]$/.test(k)){vote(+k-1,1);return}
+    var lk=k.length===1?k.toLowerCase():k;
+    var map={c:'clock',d:'pen',h:'hl',l:'laser',v:'poll',q:'qr',b:'black',z:'zoom',s:'shh',e:'edit',f:'full','t':'tools','?':'help','/':'help'};
+    if(lk==='ArrowRight'||lk==='PageDown'||lk===' '){e.preventDefault();go(cur+1)}
+    else if(lk==='ArrowLeft'||lk==='PageUp'){e.preventDefault();go(cur-1)}
+    else if(lk==='Home')go(0);else if(lk==='End')go(N-1);
+    else if(lk==='Escape')closeAll();
+    else if(map[lk]==='tools'){$('#toolBtn').click()}
+    else if(map[lk])act(map[lk]);
+  });
+
+  var tx=null;addEventListener('touchstart',function(e){tx=e.touches[0].clientX},{passive:true});
+  addEventListener('touchend',function(e){if(tx===null||mode==='pen'||mode==='hl')return;var d=e.changedTouches[0].clientX-tx;if(Math.abs(d)>60)go(cur+(d<0?1:-1));tx=null});
+
+  resize();var h=parseInt(location.hash.slice(1),10);apply(h&&h>0&&h<=N?h-1:0);syncBtns();
+})();
+</script>
+
+
+</body></html>
